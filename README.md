@@ -1,3 +1,7 @@
+# Lista de compras independiente
+
+Consulta [LISTA-DE-COMPRAS.md](LISTA-DE-COMPRAS.md). Compras ahora abre tu lista personal; la tienda simulada sigue disponible como opción.
+
 # Actualización: idiomas y apariencia
 
 Consulta [ACTUALIZAR-IDIOMAS-Y-TEMA.md](ACTUALIZAR-IDIOMAS-Y-TEMA.md) para instalar esta versión y configurar español/inglés y el tema visual.

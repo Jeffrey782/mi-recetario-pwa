@@ -2,6 +2,21 @@
 (() => {
 "use strict";
 const EN = {
+  "Mi lista de compras": "My shopping list",
+  "Agrega lo que necesitas, aunque no tengas recetas ni comidas planificadas.": "Add whatever you need, even without recipes or planned meals.",
+  "Lista personal": "Personal list",
+  "Tienda simulada": "Simulated store",
+  "Agregar desde recetas o un plan es opcional.": "Adding from recipes or a meal plan is optional.",
+  "Por ejemplo: arroz, leche o huevos": "For example: rice, milk or eggs",
+  "Cancelar edición": "Cancel editing",
+  "Producto guardado en tu lista.": "Product saved to your list.",
+  "Productos agregados al inventario.": "Products added to inventory.",
+  "Agregar comprados al inventario": "Add purchased items to inventory",
+  "Tu lista está vacía. Agrega tu primer producto arriba.": "Your list is empty. Add your first item above.",
+  "Ver mis recetas": "View my recipes",
+  "Ver plan de comida": "View meal plan",
+  "Opciones para agregar ingredientes": "Options for adding ingredients",
+
   "PERSONALIZAR": "PERSONALIZE",
   "Inicio": "Home",
   "Favoritos": "Favorites",
@@ -381,7 +396,7 @@ function translatePage(){
   const language=root.querySelector('#profile-language');if(language)language.value=current.language;
   root.querySelectorAll('[data-connectivity]').forEach(el=>{el.textContent=t(navigator.onLine?'Con conexión':'Sin conexión');el.parentElement.classList.toggle('is-offline',!navigator.onLine)});
   const page=root.querySelector('.shell')?.dataset.page;
-  if(page){const active=['inventory','shop','profile','favorites'].includes(page)?page:page==='shopping-list'?'shop':'home';root.querySelectorAll('.nav [data-go]').forEach(b=>{b.classList.toggle('active',b.dataset.go===active);if(b.dataset.go===active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});}
+  if(page){const active=['inventory','profile','favorites'].includes(page)?page:['shop','shopping-list'].includes(page)?'shopping-list':'home';root.querySelectorAll('.nav [data-go]').forEach(b=>{b.classList.toggle('active',b.dataset.go===active);if(b.dataset.go===active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});}
  }finally{observer?.observe(root,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['aria-label','placeholder','title']});}
 }
 function schedule(){if(queued)return;queued=true;queueMicrotask(()=>{queued=false;translatePage()})}
