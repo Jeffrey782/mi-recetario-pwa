@@ -1,7 +1,7 @@
 /* Interfaz bilingüe: solo etiquetas; nunca se traducen los datos del usuario. */
 (() => {
 "use strict";
-const EN = {
+const EN = {"Tamaño de letra": "Text size", "Guía de voz": "Voice guidance", "Anuncia controles, pantallas y confirmaciones. Si usas VoiceOver, puedes dejar esta guía desactivada.": "Announces controls, screens and confirmations. If you use VoiceOver, you can leave this guide off.", "Esta es la guía de voz de Mi Recetario.": "This is the Mi Recetario voice guide.", "Detener lectura": "Stop reading", "Escuchar receta": "Listen to recipe", "Escuchar paso": "Listen to step", "Tu navegador no dispone de voz. Puedes usar el lector de pantalla del dispositivo.": "Speech is unavailable in this browser. You can use your device’s screen reader.", "Activado": "On", "Desactivado": "Off", "Paso": "Step","Accesibilidad": "Accessibility", "Ajustes para personas con discapacidad visual.": "Settings for people with visual impairments.", "Brillo de la aplicación": "App brightness", "Solo cambia el brillo dentro de Mi Recetario.": "Only changes brightness inside Mi Recetario.", "Tipo de letra": "Font family", "Del dispositivo": "Device default", "Sin remates (Arial)": "Sans serif (Arial)", "Con remates (Georgia)": "Serif (Georgia)", "Texto en negrita": "Bold text", "Alto contraste": "High contrast", "Sonidos de interacción": "Interaction sounds", "Escuchar ejemplo": "Play sample", "Los sonidos acompañan los controles. La alarma del temporizador se configura por separado.": "Sounds accompany controls. The timer alarm is configured separately.", "Restablecer accesibilidad": "Reset accessibility settings", "Vista previa: ingredientes y pasos de tu receta.": "Preview: ingredients and steps for your recipe.", "No se pudo reproducir el sonido.": "Sound could not be played.",
   "Mi lista de compras": "My shopping list",
   "Agrega lo que necesitas, aunque no tengas recetas ni comidas planificadas.": "Add whatever you need, even without recipes or planned meals.",
   "Lista personal": "Personal list",
@@ -323,12 +323,17 @@ const KEY='mi-recetario-preferences-v1';
 const media=window.matchMedia('(prefers-color-scheme: dark)');
 const languages=['es','en'],themes=['light','dark','system'];
 let bridge=null,observer=null,queued=false,toastTimeout;
-let current={language:'es',theme:'system'};
+const defaults={size:100,brightness:100,font:'system',bold:false,contrast:false,sounds:false};
+let current=valid({});
 try{const value=JSON.parse(localStorage.getItem(KEY)||'{}');current=valid(value)}catch{}
-function valid(value){return {language:languages.includes(value?.language)?value.language:'es',theme:themes.includes(value?.theme)?value.theme:'system'}}
+function valid(value){return {size:[100,125,150,175,200].includes(value?.size)?value.size:100,brightness:Number.isInteger(value?.brightness)?Math.min(100,Math.max(75,value.brightness)):100,font:['arial','georgia'].includes(value?.font)?value.font:'system',bold:value?.bold===true,contrast:value?.contrast===true,sounds:value?.sounds===true,language:languages.includes(value?.language)?value.language:'es',theme:themes.includes(value?.theme)?value.theme:'system'}}
 function resolveTheme(){return current.theme==='system'?(media.matches?'dark':'light'):current.theme}
 function applyPreferences(){
  const stored=bridge?.user()?.pantry?.preferences;if(stored)current=valid(stored);
+ const root=document.documentElement;
+ root.style.setProperty("--type-scale",String(current.size/100));root.dataset.large=String(current.size>=150);
+ Object.assign(root.dataset,{font:current.font,bold:String(current.bold),contrast:String(current.contrast)});
+ root.style.setProperty('--dim',String(1-current.brightness/100));
  document.documentElement.lang=current.language;
  document.documentElement.dataset.theme=resolveTheme();
  document.documentElement.dataset.themePreference=current.theme;
@@ -393,6 +398,10 @@ function translatePage(){
   root.querySelectorAll('[data-language-toggle]').forEach(b=>{b.textContent=current.language==='es'?'EN':'ES';b.setAttribute('aria-label',current.language==='es'?'Switch to English':'Cambiar a español')});
   root.querySelectorAll('[data-theme-toggle]').forEach(b=>{b.innerHTML=icon(resolveTheme()==='dark'?'sun':'moon');b.setAttribute('aria-label',t(resolveTheme()==='dark'?'Cambiar a modo claro':'Cambiar a modo oscuro'))});
   root.querySelectorAll('[data-theme-choice]').forEach(b=>b.setAttribute('aria-pressed',String(current.theme===b.dataset.themeChoice)));
+  for(const el of root.querySelectorAll('[data-access]')){
+   const v=current[el.dataset.access];if(el.type==='checkbox')el.checked=v;else el.value=v;
+  }
+  const out=root.querySelector('#bright-value');if(out && out.textContent!==current.brightness+'%')out.textContent=current.brightness+'%';
   const language=root.querySelector('#profile-language');if(language)language.value=current.language;
   root.querySelectorAll('[data-connectivity]').forEach(el=>{el.textContent=t(navigator.onLine?'Con conexión':'Sin conexión');el.parentElement.classList.toggle('is-offline',!navigator.onLine)});
   const page=root.querySelector('.shell')?.dataset.page;
@@ -430,9 +439,34 @@ function icon(name){const paths={
  };return `<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]||paths.book}</svg>`;
 }
 function quickControls(){return `<div class="quick-controls"><button type="button" class="icon-button" data-theme-toggle aria-label="Cambiar a modo oscuro">${icon('moon')}</button><button type="button" class="language-button" data-language-toggle aria-label="Cambiar idioma">EN</button></div>`}
-function profile(){const section=document.createElement('section');section.className='panel preferences-panel';section.innerHTML=`<div class="section-kicker">PERSONALIZAR</div><h2>Apariencia e idioma</h2><p class="muted">Haz que este espacio se sienta tuyo.</p><fieldset><legend>Tema de la aplicación</legend><div class="theme-choices">${[['light','sun','Claro'],['dark','moon','Oscuro'],['system','system','Sistema']].map(([key,svg,label])=>`<button type="button" data-theme-choice="${key}" aria-pressed="${current.theme===key}">${icon(svg)}<span>${label}</span></button>`).join('')}</div></fieldset><p class="preference-hint">Sigue el modo de tu dispositivo.</p><label class="field" for="profile-language">Idioma<select id="profile-language"><option value="es" lang="es" translate="no">Español</option><option value="en" lang="en" translate="no">English</option></select></label><p class="preference-hint">Los nombres y textos de tus recetas se conservan tal como los escribiste.</p>`;document.querySelector('.profile h1')?.after(section);schedule()}
-function toast(message){const el=document.querySelector('#toast');if(!el)return;clearTimeout(toastTimeout);el.textContent=t(message);el.hidden=false;toastTimeout=setTimeout(()=>el.hidden=true,3400)}
-window.RecetarioUI={t,icon,quickControls,profile,toast,applyPreferences,locale:()=>current.language==='en'?'en-US':'es-DO',stats:()=>bridge?.user()?.pantry?.inventory?.length||0,alert:message=>window.alert(t(message)),confirm:message=>window.confirm(t(message)),init(b){bridge=b;applyPreferences();schedule()}};
+function profile(){const section=document.createElement('section');section.className='panel preferences-panel';section.innerHTML=`<div class="section-kicker">PERSONALIZAR</div><h2>Apariencia e idioma</h2><p class="muted">Haz que este espacio se sienta tuyo.</p><fieldset><legend>Tema de la aplicación</legend><div class="theme-choices">${[['light','sun','Claro'],['dark','moon','Oscuro'],['system','system','Sistema']].map(([key,svg,label])=>`<button type="button" data-theme-choice="${key}" aria-pressed="${current.theme===key}">${icon(svg)}<span>${label}</span></button>`).join('')}</div></fieldset><p class="preference-hint">Sigue el modo de tu dispositivo.</p><label class="field" for="profile-language">Idioma<select id="profile-language"><option value="es" lang="es" translate="no">Español</option><option value="en" lang="en" translate="no">English</option></select></label><p class="preference-hint">Los nombres y textos de tus recetas se conservan tal como los escribiste.</p>`;document.querySelector('.profile h1')?.after(section);section.insertAdjacentHTML('afterend',accessPanel());schedule()}
+function accessPanel(){return `<section class="panel accessibility" aria-labelledby="access-title"><h2 id="access-title">Accesibilidad</h2><p>Ajustes para personas con discapacidad visual.</p>
+<label class="field" for="brightness">Brillo de la aplicación</label><div class="bright-row"><input type="range" id="brightness" data-access="brightness" min="75" max="100" step="5" value="${current.brightness}" aria-describedby="brightness-note"><span id="bright-value">${current.brightness}%</span></div><p id="brightness-note">Solo cambia el brillo dentro de Mi Recetario.</p>
+<label class="field">Tipo de letra<select data-access="font"><option value="system">Del dispositivo</option><option value="arial">Sin remates (Arial)</option><option value="georgia">Con remates (Georgia)</option></select></label>
+<label class="field">Tamaño de letra<select data-access="size">${[100,125,150,175,200].map(n=>`<option value="${n}">${n}%</option>`).join('')}</select></label>
+${[['bold','Texto en negrita'],['contrast','Alto contraste'],['sounds','Guía de voz']].map(([k,label])=>`<label class="access-switch"><input type="checkbox" data-access="${k}"><span>${label}</span></label>`).join('')}
+<p>Anuncia controles, pantallas y confirmaciones. Si usas VoiceOver, puedes dejar esta guía desactivada.</p><button type="button" class="secondary" id="sound-example">Escuchar ejemplo</button><p class="notice">Vista previa: ingredientes y pasos de tu receta.</p><button class="secondary" type="button" id="access-reset">Restablecer accesibilidad</button></section>`}
+let speechRun=0, lastFocus='', lastAt=0;
+function stopVoice(){speechRun++;window.speechSynthesis?.cancel()}
+function say(parts,explicit=false){if(!explicit&&!current.sounds)return;
+ if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){if(explicit)toast('Tu navegador no dispone de voz. Puedes usar el lector de pantalla del dispositivo.',false);return}
+ stopVoice();const run=speechRun, list=[parts].flat().filter(Boolean).flatMap(x=>String(x).match(/.{1,150}(?:\s+|$)|.{1,150}/gs)||[]);
+ function next(){if(run!==speechRun||!list.length)return;const u=new SpeechSynthesisUtterance(list.shift());u.lang=current.language==='en'?'en-US':'es-DO';u.onend=next;window.speechSynthesis.speak(u)}next()}
+function nameOf(el){if(!el)return '';let label=el.labels?.[0]?.cloneNode(true);label?.querySelectorAll('input,select,textarea').forEach(n=>n.remove());return (el.getAttribute('aria-label')||label?.textContent||(['INPUT','TEXTAREA','SELECT'].includes(el.tagName)?el.placeholder:el.textContent)||'').trim()}
+document.addEventListener('focusin',e=>{if(!current.sounds||!e.target.matches('button,a,input,select,textarea,summary,h1'))return;const n=nameOf(e.target);if(n){lastFocus=n;lastAt=Date.now();say(n)}});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.id==='access-reset'){stopVoice();setPreferences(defaults);return}
+ if(b.id==='sound-example'){say(t('Esta es la guía de voz de Mi Recetario.'),true);return}
+ if(b.hasAttribute('data-stop-reading')){stopVoice();return}
+ if(b.hasAttribute('data-read-recipe')||b.hasAttribute('data-read-step')){const detail=b.closest('.detail'),steps=[...detail.querySelectorAll('ol li > span[translate=no]')].map((n,i)=>t('Paso')+' '+(i+1)+'. '+n.textContent);
+ say(b.hasAttribute('data-read-step')?steps[Number(b.dataset.readStep)]:[detail.querySelector('h1').textContent,t('Ingredientes'),...[...detail.querySelectorAll('ul li')].map(n=>n.textContent),t('Preparación'),...steps],true);return}
+ if(b.hasAttribute('data-go'))stopVoice();
+ const n=nameOf(b);if(current.sounds&&n&&(n!==lastFocus||Date.now()-lastAt>750))say(n)
+},true);
+document.addEventListener('change',e=>{const el=e.target,key=el.dataset?.access;if(!Object.hasOwn(defaults,key))return;const value=el.type==='checkbox'?el.checked:['brightness','size'].includes(key)?Number(el.value):el.value;
+ if(key==='sounds'&&!value)stopVoice();setPreferences({[key]:value});if(current.sounds)say(nameOf(el)+': '+(el.type==='checkbox'?t(value?'Activado':'Desactivado'):el.selectedOptions?.[0]?.textContent||value+'%'))});
+function toast(message,announce=true){if(announce)say(t(message));const el=document.querySelector('#toast');if(!el)return;clearTimeout(toastTimeout);el.textContent=t(message);el.hidden=false;toastTimeout=setTimeout(()=>el.hidden=true,3400)}
+window.RecetarioUI={say,t,icon,quickControls,profile,toast,applyPreferences,locale:()=>current.language==='en'?'en-US':'es-DO',stats:()=>bridge?.user()?.pantry?.inventory?.length||0,alert:message=>window.alert(t(message)),confirm:message=>window.confirm(t(message)),init(b){bridge=b;applyPreferences();schedule()}};
 document.addEventListener('DOMContentLoaded',()=>{
  observer=new MutationObserver(schedule);translatePage();
  document.addEventListener('click',event=>{
