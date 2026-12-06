@@ -4,17 +4,20 @@ function textoSoftecard(value) {
  const legacy = new TextDecoder('windows-1252');
  const encoder = new TextEncoder();
  let s = String(value ?? '');
- for (const letra of letras) {
-  const bytes = encoder.encode(letra);
-  for (const wrong of [legacy.decode(bytes), String.fromCharCode(...bytes)])
-   if (s.includes(wrong)) s = s.split(wrong).join(letra);
+ // Considera también dos pasadas de codificación incorrecta, de mayor a menor longitud.
+ const pairs=[];
+ const variants=t=>{const bytes=encoder.encode(t);return [...new Set([legacy.decode(bytes),String.fromCharCode(...bytes)])]};
+ for(const c of letras)for(const one of variants(c)){
+  for(const two of variants(one))pairs.push([two,c]);
+  pairs.push([one,c]);
  }
+ for(const [bad,good] of pairs.sort((a,b)=>b[0].length-a[0].length))s=s.split(bad).join(good);
  return s;
 }
 // Catálogo remoto, sin mezclar resultados con inventario ni compras.
 window.productCatalog = function(shell) {
  const ui=window.RecetarioUI, en=ui.locale().startsWith('en'), L=(es,eng)=>en?eng:es;
- shell(`<section class="extras" id="remote-products"><button class="back" data-go="profile">${L('Volver al perfil','Back to profile')}</button><h1>${L('Catálogo de productos','Product catalog')}</h1><form><label class="field">${L('Buscar por nombre, marca o tipo','Search by name, brand or type')}<input type="search" maxlength="150" placeholder="Samsung" autocomplete="off"></label><button class="secondary">${L('Buscar','Search')}</button></form><p role="status" aria-live="polite"></p><div class="remote-grid" translate="no"></div><div class="remote-pages"><button type="button" class="secondary" data-prev>${L('Anterior','Previous')}</button><button type="button" class="secondary" data-next>${L('Siguiente','Next')}</button></div></section>`);
+ shell(`<section class="extras" id="remote-products"><button class="back" data-go="profile">${L('Volver al perfil','Back to profile')}</button><h1>${L('Catálogo de productos','Product catalog')}</h1><small>v19</small><form><label class="field">${L('Buscar por nombre, marca o tipo','Search by name, brand or type')}<input type="search" maxlength="150" placeholder="Samsung" autocomplete="off"></label><button class="secondary">${L('Buscar','Search')}</button></form><p role="status" aria-live="polite"></p><div class="remote-grid" translate="no"></div><div class="remote-pages"><button type="button" class="secondary" data-prev>${L('Anterior','Previous')}</button><button type="button" class="secondary" data-next>${L('Siguiente','Next')}</button></div></section>`);
  const root=document.querySelector('#remote-products'),input=root.querySelector('input'),status=root.querySelector('[role=status]'),grid=root.querySelector('.remote-grid'),prev=root.querySelector('[data-prev]'),next=root.querySelector('[data-next]');
  let seq=0,timer,ctr,rows=[],page=0;const limit=12;
  const make=(tag,value)=>{const e=document.createElement(tag);e.textContent=textoSoftecard(value);return e};
@@ -27,7 +30,9 @@ window.productCatalog = function(shell) {
  card.append(make('span',knownYes?L('Disponible','Available'):knownNo?L('Agotado','Out of stock'):String(stock??L('Disponibilidad no indicada','Availability unknown'))));grid.append(card)}}
  function reset(){clearTimeout(timer);ctr?.abort();seq++;grid.replaceChildren();prev.disabled=next.disabled=true;status.textContent=L('Buscando productos…','Searching for products…')}
  async function search(){reset();const id=seq,controller=ctr=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
- try{if(!navigator.onLine)throw Error();const url=new URL('https://softecard.net/productos.php');url.searchParams.set('consulta',input.value.trim());const res=await fetch(url,{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer'});if(!res.ok)throw Error();const body=await res.json();const list=[body,body?.productos,body?.data,body?.resultados,body?.products,body?.data?.productos].find(Array.isArray);if(!list)throw Error();if(!root.isConnected||id!==seq)return;rows=list.filter(p=>p&&typeof p==='object');page=0;draw()}
+ try{if(!navigator.onLine)throw Error();const url=new URL('https://softecard.net/productos.php');url.searchParams.set('consulta',input.value.trim());const res=await fetch(url,{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer'});if(!res.ok)throw Error();const bytes=await res.arrayBuffer();let json;
+ try{json=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}catch{json=new TextDecoder('windows-1252').decode(bytes)}
+ const body=JSON.parse(json);const list=[body,body?.productos,body?.data,body?.resultados,body?.products,body?.data?.productos].find(Array.isArray);if(!list)throw Error();if(!root.isConnected||id!==seq)return;rows=list.filter(p=>p&&typeof p==='object');page=0;draw()}
  catch{if(root.isConnected&&id===seq)status.textContent=navigator.onLine?L('No se pudo consultar Softecard. Pulsa Buscar para reintentar.','Could not reach Softecard. Select Search to retry.'):L('Sin Internet. Conéctate y vuelve a buscar.','You are offline. Connect and search again.')}finally{clearTimeout(timeout)}}
  root.querySelector('form').onsubmit=e=>{e.preventDefault();search()};input.oninput=()=>{reset();timer=setTimeout(search,350)};prev.onclick=()=>{if(page>0){page--;draw();input.scrollIntoView({block:'start'})}};next.onclick=()=>{if((page+1)*limit<rows.length){page++;draw();input.scrollIntoView({block:'start'})}};search()
 };
