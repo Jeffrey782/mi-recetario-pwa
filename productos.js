@@ -1,16 +1,29 @@
+// Repara solo secuencias de letras latinas dañadas; conserva el resto del nombre.
+function textoSoftecard(value) {
+ const letras = 'áéíóúüñÁÉÍÓÚÜÑàèìòùâêîôûãõçÀÈÌÒÙÂÊÎÔÛÃÕÇ';
+ const legacy = new TextDecoder('windows-1252');
+ const encoder = new TextEncoder();
+ let s = String(value ?? '');
+ for (const letra of letras) {
+  const bytes = encoder.encode(letra);
+  for (const wrong of [legacy.decode(bytes), String.fromCharCode(...bytes)])
+   if (s.includes(wrong)) s = s.split(wrong).join(letra);
+ }
+ return s;
+}
 // Catálogo remoto, sin mezclar resultados con inventario ni compras.
 window.productCatalog = function(shell) {
  const ui=window.RecetarioUI, en=ui.locale().startsWith('en'), L=(es,eng)=>en?eng:es;
  shell(`<section class="extras" id="remote-products"><button class="back" data-go="profile">${L('Volver al perfil','Back to profile')}</button><h1>${L('Catálogo de productos','Product catalog')}</h1><form><label class="field">${L('Buscar por nombre, marca o tipo','Search by name, brand or type')}<input type="search" maxlength="150" placeholder="Samsung" autocomplete="off"></label><button class="secondary">${L('Buscar','Search')}</button></form><p role="status" aria-live="polite"></p><div class="remote-grid" translate="no"></div><div class="remote-pages"><button type="button" class="secondary" data-prev>${L('Anterior','Previous')}</button><button type="button" class="secondary" data-next>${L('Siguiente','Next')}</button></div></section>`);
  const root=document.querySelector('#remote-products'),input=root.querySelector('input'),status=root.querySelector('[role=status]'),grid=root.querySelector('.remote-grid'),prev=root.querySelector('[data-prev]'),next=root.querySelector('[data-next]');
  let seq=0,timer,ctr,rows=[],page=0;const limit=12;
- const make=(tag,value)=>{const e=document.createElement(tag);e.textContent=value;return e};
+ const make=(tag,value)=>{const e=document.createElement(tag);e.textContent=textoSoftecard(value);return e};
  function draw(){grid.replaceChildren();const start=page*limit;prev.disabled=page===0;next.disabled=start+limit>=rows.length;
  status.textContent=rows.length?L('Mostrando','Showing')+' '+(start+1)+'–'+Math.min(start+limit,rows.length)+L(' de ',' of ')+rows.length:L('No se encontraron productos.','No products found.');
  for(const p of rows.slice(start,start+limit)){const card=document.createElement('article');card.className='panel';const pic=make('div',p.tipo||p.categoria||L('Producto','Product'));pic.className='product-pic';const src=p.imagen||p.imagen_url||p.url_imagen||p.image||p.foto;if(typeof src==='string'&&src.trim()){try{const url=new URL(src,'https://softecard.net/');if(url.protocol==='https:'){const img=new Image();img.loading='lazy';img.alt='';img.referrerPolicy='no-referrer';img.onload=()=>pic.replaceChildren(img);img.src=url.href}}catch{}}
  card.append(pic,make('small',p.marca||p.brand||''),make('h2',p.nombre||p.producto||p.descripcion||p.name||L('Producto','Product')));
  const price=p.precio??p.price;const n=typeof price==='string'?Number(price.replace(/(?:RD\$|DOP|,|\s)/g,'')):price;card.append(make('p',price!==''&&Number.isFinite(n)?'RD$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):L('Precio no indicado','Price unavailable')));
- const stock=p.disponible??p.disponibilidad??p.estado??p.stock??p.existencia;const v=String(stock??'').toLowerCase();const knownYes=['true','si','sí','disponible','available','en stock'].includes(v)||Number(v)>0;const knownNo=['false','0','no','agotado','no disponible','sin stock'].includes(v);
+ const stock=p.disponible??p.disponibilidad??p.estado??p.stock??p.existencia;const v=textoSoftecard(stock).toLowerCase();const knownYes=['true','si','sí','disponible','available','en stock'].includes(v)||Number(v)>0;const knownNo=['false','0','no','agotado','no disponible','sin stock'].includes(v);
  card.append(make('span',knownYes?L('Disponible','Available'):knownNo?L('Agotado','Out of stock'):String(stock??L('Disponibilidad no indicada','Availability unknown'))));grid.append(card)}}
  function reset(){clearTimeout(timer);ctr?.abort();seq++;grid.replaceChildren();prev.disabled=next.disabled=true;status.textContent=L('Buscando productos…','Searching for products…')}
  async function search(){reset();const id=seq,controller=ctr=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
